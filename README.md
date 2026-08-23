@@ -142,8 +142,16 @@ the frame changed.
 | `picogui_keyboard`, `picogui_keyboard_row` | `Keyboard(field)` - D-pad grid. `RowKeyboard(field, chars=None)` - one row, for small/round displays and rotary input. |
 
 ## Forms
+Both ways build the same widgets; they differ in **who owns the value**. Build a widget yourself and
+the value lives in the widget — read it back with `w.value`, or pass `on_change=` to react the moment
+it changes. That suits a value that *does* something at once (brightness, a motor, an LED) or that you
+never store. `picogui_form.Form` instead binds each widget to a key in a mapping: an edit writes
+`cfg["volume"]` and persists it, so you write no callbacks and read nothing back at the end. That
+suits settings that outlive a restart. Rule of thumb: **saved → `Form`, acts immediately → plain
+widget** — same classes underneath, so switching later costs nothing.
+
 `picogui_form.Form` writes widget edits into a mapping and persists it. Builders: `label section
-toggle intval slider choice text button link`.
+toggle intval slider choice text button link`; anything else attaches with `bind` (below).
 
 ```python
 from picogui_form import Form, Section
@@ -161,6 +169,31 @@ screen = ui.Screen("Settings",
 Toggle/choice/int/slider commit immediately; a text edit stays `dirty` until the next discrete change
 or an explicit `commit()`. With `on_error(exc)` a failed write keeps `dirty` set, so the edit isn't
 lost and a later commit retries.
+
+**Mixing the two.** Every builder *returns* its widget, so you can compose the screen list yourself
+instead of using `f.widgets`, and put plain widgets anywhere in it:
+
+```python
+snd = f.toggle("sound", "Sound")
+ui.Screen("Settings", [ui.Label("SOUND", dim=True), snd,
+                       ui.Button("Factory reset", do_reset)])     # an action, not a setting
+```
+
+**`f.bind(widget, key)`** does the same for a widget the builders don't cover (`TimeField`,
+`DateField`, `RadioGroup`, or your own). It keeps the widget's own `on_change` and still calls it —
+after `data` is updated, before the commit — so one line gives you a value that both persists *and*
+acts:
+
+```python
+f.bind(uiw.Slider("Brightness", 0, 0, 100, 5, set_brightness), "bright")
+grp = f.bind(uif.RadioGroup(["Home", "Away", "Eco"]), "profile")   # rows(), not one widget
+```
+
+A stored `data[key]` wins over the value the widget was built with, so **load your settings before
+building the form** — a form reads values as the widgets are created and does not track later changes
+to the mapping (rebuild the screen for that). A `RadioGroup` is N focusable rows rather than one
+widget: `bind` splices its rows into `f.widgets`, and if you compose your own list, splice
+`grp.rows()` yourself.
 
 ## Repeatable elements
 "N of something + Add" is a `RecordList` whose `items` you own, plus a screen pushed per element. The

@@ -51,6 +51,39 @@ class Form:
     def _cb(self, key, persist=True):
         return lambda v: self._set(key, v, persist)
 
+    def bind(self, widget, key, persist=True):
+        """Bind a widget the builders don't cover - TimeField/DateField/RadioGroup, or your own - to
+        `key`, so it behaves like a builder-made row: an edit writes `data[key]`, marks the form dirty
+        and autosaves. Returns the widget.
+
+        The widget's OWN `on_change` is kept and still runs (after `data` is updated, before the
+        commit), which is how a value both persists and acts at once:
+
+            form.bind(Slider("Brightness", 70, 0, 100, 5, set_brightness), "bright")
+
+        A stored `data[key]` wins over the value the widget was constructed with (as in every
+        builder), applied silently. A RadioGroup is N focusable rows rather than one widget, so its
+        rows - not the group - go into `self.widgets`; compose your own list with `group.rows()`."""
+        prev = getattr(widget, "on_change", None)
+
+        def changed(v):
+            self.data[key] = v
+            self.dirty = True
+            if prev is not None:
+                prev(v)
+            if persist and self.autosave:
+                self.commit()
+        widget.on_change = changed
+        if key in self.data and hasattr(widget, "set_value"):
+            widget.set_value(self.data[key])
+        rows = getattr(widget, "rows", None)
+        if rows is None:
+            self._add(widget)
+        else:
+            for r in rows():
+                self._add(r)
+        return widget
+
     def section(self, title):
         return self._add(Label(title, dim=True))
 
