@@ -81,7 +81,7 @@ The displayio backends borrow the panel and give it back: `acquire()` saves the 
 | `picogui_rgb` | SPI colour panel (ST7789, GC9A01, …) on stock CircuitPython | one `W × strip_h` RGB565 strip (~10 KB at 320×16) | Owns the bus and streams strips (CASET/RASET/RAMWR). Panel geometry is configurable (`col_cmd`/`row_cmd`/`ram_cmd`, `colstart`/`rowstart`, `viewport`); `sink=` replaces the push for a desktop harness. |
 | `picogui_mono` | 1bpp OLED/LCD (SSD1306, SH1107, …) | one 1bpp `displayio.Bitmap` | You build the panel with its displayio driver and hand it over. Pair with `picogui_themes.MonoTheme()`. |
 | `picogui_fb` | any colour displayio display, incl. picodvi/HSTX | full frame, `W*H*2` bytes | For PSRAM-class boards (Fruit Jam, Picomputer). Bitmap value IS the RGB565 int. |
-| `picogui_picogame` | boards running the [picogame](https://github.com/MakerClassCZ/circuitpython/tree/picogame) engine | zero retained (one full-screen `StripDraw`) | Builds its own `Scene`, input (`picogame_input.Buttons`) and clock, so `run()` needs no source; any change repaints the whole screen. Restores nothing on exit: a game keeps its scene and sprites, but repaints itself with `scene.invalidate()` + `scene.refresh()` after `run()` returns. Holds a second pair of strip buffers while the App exists. |
+| `picogui_picogame` | boards running the [picogame](https://github.com/MakerClassCZ/circuitpython/tree/picogame) engine | zero retained (one full-screen `StripDraw`) | Builds its own `Scene`, input (`picogame_input.Buttons`) and clock, so `run()` needs no source; any change repaints the whole screen. Restores nothing on exit: a game keeps its scene and sprites, but repaints itself with `scene.invalidate()` + `scene.refresh()` after `run()` returns. Holds a second pair of strip buffers while the App exists. `App(zoom=2)` shows the whole UI 2× (see [Themes](#themes)). |
 
 ## Input sources
 `run()` polls one **source** each tick - any object with a `pump(app)` method that sends the commands
@@ -232,6 +232,18 @@ active_hatch bar_bg bar_fg border accent row_h pad bar_h text_dy title_bar soft_
 `ui.derive(theme, **overrides)` returns a proxy, so a screen or a single row can retint by swapping
 `p.th`: `p.th = ui.derive(app.th, sel_bg=ui.rgb565(180, 40, 40))`.
 
+**Font.** `theme.font` is anything with the `terminalio.FONT` interface (`get_bounding_box`,
+`get_glyph` → glyph with a `bitmap` sheet), so on the displayio backends an `adafruit_bitmap_font` font
+just works; set `row_h`/`text_dy`/`bar_h` to fit its height (they are plain theme numbers, not derived).
+The picogame backend draws text with the engine's native `Canvas.text`, which reads only the built-in
+font, so there the size is a property of the App, not the theme: `picogui_picogame.App(zoom=2)` (or 3)
+renders the UI at `W//2 × H//2` and lets the compositor blow it up - glyphs, frames, bars and the
+scrollbar alike, pixel-exact, at no extra RAM on an SPI board (the App's idle strip buffer is the slice
+it paints through). `app.W`/`app.H` report the logical size and taps are mapped for you. The one thing
+to decide yourself is the keyboard: the grid `Keyboard` needs a wide screen (at 160×120 its rows run
+together), so give `Text` fields the one-row one - `picogui_text.Text.keyboard =
+picogui_keyboard_row.RowKeyboard` - as you would on a 128×64 OLED.
+
 ## Drawing
 Widgets and views draw through `Painter` (`p`) in absolute screen coordinates, clipped to the strip
 being painted: `text rtext ctext btext brtext` (left/right/centre/big/big-right), `fill hline frame
@@ -318,6 +330,9 @@ the scene keeps drawing while it is up.
 - `picogui_fb` needs `W*H*2` bytes of buffer - not an RP2040 target.
 - `picogui_picogame.App` builds its own `Scene` and strip buffers. To draw into a scene you already
   have (and pay for no second set), skip the App - see [In an existing scene](#in-an-existing-scene).
+- `picogui_picogame` text is the built-in font only, scaled by whole numbers (`App(zoom=)`); a custom
+  font shape needs one of the displayio backends. Under zoom the grid `Keyboard` no longer fits - use
+  `RowKeyboard` (the App does not switch it for you).
 - Rows only: no free-form layout, no overlapping widgets, no animation system.
 
 ## License
