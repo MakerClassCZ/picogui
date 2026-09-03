@@ -618,7 +618,11 @@ class Screen(View):
             y += th.row_h
         if n > rows:
             self.top = min(self.top, n - rows)               # clamp before positioning the thumb
-        self._scrollmark(p, W, H, y0, self.top, rows, n)     # thumb, or nothing on a marks theme
+        if not self._scrollmark(p, W, H, y0, self.top, rows, n):
+            if self.top > 0:                                 # marks theme: same affordance as the Views
+                p.rtext(W - 2, y0 - 1, "^", th.dim)
+            if self.top + rows < n:
+                p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
         hint = self.widgets[self.sel].hint() if 0 <= self.sel < len(self.widgets) else ""
         self._softbar(p, W, H, hint, "B: back")
 
