@@ -48,6 +48,7 @@ class RecordList(View):
             self.sel = n - 1 if n else 0
         y0 = self._top_h(th) + 2
         rows = self._visible_rows(H, th)
+        cw = self._content_w(th, W, n, rows)                 # room for a thumb, if the theme wants one
         if self.sel < self.top:
             self.top = self.sel
         elif self.sel >= self.top + rows:
@@ -64,16 +65,17 @@ class RecordList(View):
                     left, right = it, ""
                 focused = (i == self.sel)
                 if focused:
-                    p.fill(0, y, W, th.row_h, th.sel_bg)
+                    p.fill(0, y, cw, th.row_h, th.sel_bg)
                 fg = th.sel_fg if focused else th.fg
                 p.text(th.pad, y + th.text_dy, left, fg)
                 if right:
-                    p.rtext(W - th.pad, y + th.text_dy, right, th.sel_fg if focused else th.dim)
+                    p.rtext(cw - th.pad, y + th.text_dy, right, th.sel_fg if focused else th.dim)
             y += th.row_h
-        if self.top > 0:
-            p.rtext(W - 2, y0 - 1, "^", th.dim)
-        if self.top + rows < n:
-            p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
+        if not self._scrollmark(p, W, H, y0, self.top, rows, n):
+            if self.top > 0:
+                p.rtext(W - 2, y0 - 1, "^", th.dim)
+            if self.top + rows < n:
+                p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
         self._softbar(p, W, H, self._hint if n else "", "B: back")
 
     def hit(self, app, x, y, W, H):
@@ -83,6 +85,8 @@ class RecordList(View):
         y0 = self._top_h(th) + 2
         rows = self._visible_rows(H, th)
         n = len(self.items)
+        if self._hit_gutter(th, x, W, n, rows):              # gutter tap, not a record
+            return False
         if y0 <= y < y0 + rows * th.row_h:
             i = self.top + (y - y0) // th.row_h
             if 0 <= i < n:
@@ -144,7 +148,8 @@ class NoteView(View):
 
     def draw(self, p, W, H):
         th = p.th
-        cols = (W - 2 * th.pad) // p.cw
+        cw = W - 3 if th.scrollbar else W                 # reserve the gutter unconditionally: making it
+        cols = (cw - 2 * th.pad) // p.cw                 # depend on the line count would oscillate
         if self.lines is None or cols != self._cols:     # (re)wrap only when geometry changes
             self.lines = self._wrap(cols)
             self._cols = cols
@@ -155,10 +160,11 @@ class NoteView(View):
         for i in range(self.top, min(len(self.lines), self.top + vis)):
             p.text(th.pad, y, self.lines[i], th.fg)
             y += self.LINE_H
-        if self.top > 0:
-            p.rtext(W - 2, self._top_h(th) + 1, "^", th.dim)
-        if self.top + vis < len(self.lines):
-            p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
+        if not self._scrollmark(p, W, H, self._top_h(th) + 5, self.top, vis, len(self.lines), self.LINE_H):
+            if self.top > 0:
+                p.rtext(W - 2, self._top_h(th) + 1, "^", th.dim)
+            if self.top + vis < len(self.lines):
+                p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
         self._softbar(p, W, H, "^v: scroll", "B: back")
 
     def hit(self, app, x, y, W, H):

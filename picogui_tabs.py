@@ -134,15 +134,17 @@ class Tabs(View):
                 self.top = self.sel
             elif self.sel >= self.top + rows:
                 self.top = self.sel - rows + 1
+        cw = self._content_w(th, W, len(ws), rows)       # room for a thumb, if the theme wants one
         y = y0
         for i in range(self.top, min(len(ws), self.top + rows)):
             if p.visible(y, th.row_h):                   # skip rows outside the current band
-                ws[i].draw(p, 0, y, W, (not self.bar_focused) and i == self.sel)
+                ws[i].draw(p, 0, y, cw, (not self.bar_focused) and i == self.sel)
             y += th.row_h
-        if self.top > 0:
-            p.rtext(W - 2, y0 - 1, "^", th.dim)
-        if self.top + rows < len(ws):
-            p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
+        if not self._scrollmark(p, W, H, y0, self.top, rows, len(ws)):
+            if self.top > 0:
+                p.rtext(W - 2, y0 - 1, "^", th.dim)
+            if self.top + rows < len(ws):
+                p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
         # softkey hint depends on where focus is
         if self.bar_focused:
             left = "<>: tab   v: enter" if self.sel >= 0 else "<>: tab"
@@ -163,11 +165,14 @@ class Tabs(View):
             return True
         if y0 <= y < y0 + rows * th.row_h:           # tap a content row = enter it + act
             ws = self._widgets()
+            if self._hit_gutter(th, x, W, len(ws), rows):   # gutter tap, not a row
+                return False
             i = self.top + (y - y0) // th.row_h
             if 0 <= i < len(ws) and ws[i].focusable:
                 moved = self.bar_focused or self.sel != i   # entering content / moving focus is visible
                 self.bar_focused = False
                 self.sel = i
-                acted = ws[i].touch(app, x, y - (y0 + (i - self.top) * th.row_h), W)
+                acted = ws[i].touch(app, x, y - (y0 + (i - self.top) * th.row_h),
+                                    self._content_w(th, W, len(ws), rows))
                 return acted or moved
         return False

@@ -220,8 +220,11 @@ lst = RecordList("Profiles", rows(), on_select=open_row)
 
 ## Themes
 `Theme` is a plain object: `font bg fg dim sel_bg sel_fg active_bg active_fg active_screen
-active_hatch bar_bg bar_fg border accent row_h pad bar_h text_dy title_bar soft_bar`. Turn
-`title_bar`/`soft_bar` off to reclaim rows on a small panel.
+active_hatch bar_bg bar_fg border accent row_h pad bar_h text_dy title_bar soft_bar scrollbar`. Turn
+`title_bar`/`soft_bar` off to reclaim rows on a small panel. `scrollbar` picks how a scrolling view
+shows its position: a proportional thumb (which reserves a 3px gutter, so rows are drawn 3px
+narrower) or the `^`/`v` marks in the margins, which cost nothing. `MonoTheme` chooses the marks —
+on a 128x64 OLED the gutter would take a character out of the 21 a row has.
 
 | Preset | Look |
 |---|---|

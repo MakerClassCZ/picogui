@@ -29,6 +29,8 @@ class MonoTheme(Theme):
         super().__init__()
         ON = rgb565(255, 255, 255)
         OFF = rgb565(0, 0, 0)
+        self.scrollbar = False                   # 128x64: a 3px gutter costs a character out of 21,
+        #                                          so scrolling views use the ^/v marks instead
         self.bg = OFF                            # OFF (0): MonoSurface leaves these pixels dark
         self.fg = ON
         self.dim = ON                            # no grey on 1bpp; dim headers read as normal text

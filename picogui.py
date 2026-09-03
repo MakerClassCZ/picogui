@@ -51,6 +51,7 @@ class Theme:
         self.pad = 6
         self.bar_h = 15
         self.text_dy = 3         # vertical text baseline within a row/bar (lower it for compact themes)
+        self.scrollbar = True    # proportional scroll thumb (costs a 3px gutter); False = ^/v marks
         self.title_bar = True    # draw the top title bar (turn off to reclaim a row on tiny displays)
         self.soft_bar = True     # draw the bottom softkey bar
 
@@ -475,6 +476,28 @@ class View:
         """Number of content rows that fit between the (optional) title and softkey bars."""
         return (H - self._top_h(th) - self._bot_h(th) - 2) // th.row_h
 
+    def _content_w(self, th, W, n, rows):
+        """Width a scrolling view may draw its rows into. The thumb needs a gutter on the right;
+        the ^/v marks live in the margins and need none, so this is a no-op with them."""
+        return W - 3 if (th.scrollbar and n > rows) else W
+
+    def _scrollmark(self, p, W, H, y0, top, rows, n, row_h=None):
+        """Draw the proportional scroll thumb when the theme asks for one. Returns False when it
+        drew nothing, so the caller can fall back to its own ^/v marks - which is what small
+        panels want: on a 128x64 OLED the gutter would cost a character out of 21 per row."""
+        th = p.th
+        if not th.scrollbar or n <= rows:
+            return False
+        track = rows * (row_h or th.row_h)
+        thumb = max(3, track * rows // n)
+        top = min(top, n - rows)
+        p.fill(W - 2, y0 + (track - thumb) * top // (n - rows), 2, thumb, th.fg)
+        return True
+
+    def _hit_gutter(self, th, x, W, n, rows):
+        """True when a tap landed in the reserved scrollbar gutter rather than on a row."""
+        return th.scrollbar and n > rows and x >= W - 3
+
     def _softbar_back(self, app, x, y, W, H):
         """Touch affordance: a tap in the softkey bar's right third acts as B (pop the screen)."""
         th = app.th
@@ -587,19 +610,15 @@ class Screen(View):
                 self.top = self.sel
             elif self.sel >= self.top + rows:
                 self.top = self.sel - rows + 1
-        scrollable = n > rows
-        cw = W - 3 if scrollable else W                      # reserve a right gutter for the scrollbar
+        cw = self._content_w(th, W, n, rows)                 # reserve a right gutter for the scrollbar
         y = y0
         for i in range(self.top, min(n, self.top + rows)):
             if p.visible(y, th.row_h):                       # skip rows outside the current band
                 self.widgets[i].draw(p, 0, y, cw, i == self.sel)
             y += th.row_h
-        if scrollable:                                       # right-edge scrollbar thumb (position + size)
-            track = rows * th.row_h
-            thumb = max(3, track * rows // n)
+        if n > rows:
             self.top = min(self.top, n - rows)               # clamp before positioning the thumb
-            ty = y0 + (track - thumb) * self.top // (n - rows)
-            p.fill(W - 2, ty, 2, thumb, th.fg)
+        self._scrollmark(p, W, H, y0, self.top, rows, n)     # thumb, or nothing on a marks theme
         hint = self.widgets[self.sel].hint() if 0 <= self.sel < len(self.widgets) else ""
         self._softbar(p, W, H, hint, "B: back")
 
@@ -611,9 +630,8 @@ class Screen(View):
         rows = self._visible_rows(H, th)
         if not (y0 <= y < y0 + rows * th.row_h):     # tap outside the content rows
             return False
-        scrollbar = len(self.widgets) > rows
-        w = W - 3 if scrollbar else W                # match draw()'s scrollbar gutter (tap width == drawn)
-        if scrollbar and x >= w:                     # tap in the reserved scrollbar gutter, not on a row
+        w = self._content_w(th, W, len(self.widgets), rows)       # tap width == the width drawn
+        if self._hit_gutter(th, x, W, len(self.widgets), rows):   # gutter tap, not a row
             return False
         i = self.top + (y - y0) // th.row_h          # which row (self.top is current from last draw)
         if 0 <= i < len(self.widgets) and self.widgets[i].focusable:
