@@ -140,11 +140,7 @@ class Tabs(View):
             if p.visible(y, th.row_h):                   # skip rows outside the current band
                 ws[i].draw(p, 0, y, cw, (not self.bar_focused) and i == self.sel)
             y += th.row_h
-        if not self._scrollmark(p, W, H, y0, self.top, rows, len(ws)):
-            if self.top > 0:
-                p.rtext(W - 2, y0 - 1, "^", th.dim)
-            if self.top + rows < len(ws):
-                p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
+        self._scrollmark(p, W, H, y0, self.top, rows, len(ws))
         # softkey hint depends on where focus is
         if self.bar_focused:
             left = "<>: tab   v: enter" if self.sel >= 0 else "<>: tab"

@@ -71,11 +71,7 @@ class RecordList(View):
                 if right:
                     p.rtext(cw - th.pad, y + th.text_dy, right, th.sel_fg if focused else th.dim)
             y += th.row_h
-        if not self._scrollmark(p, W, H, y0, self.top, rows, n):
-            if self.top > 0:
-                p.rtext(W - 2, y0 - 1, "^", th.dim)
-            if self.top + rows < n:
-                p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
+        self._scrollmark(p, W, H, y0, self.top, rows, n)
         self._softbar(p, W, H, self._hint if n else "", "B: back")
 
     def hit(self, app, x, y, W, H):
@@ -160,11 +156,8 @@ class NoteView(View):
         for i in range(self.top, min(len(self.lines), self.top + vis)):
             p.text(th.pad, y, self.lines[i], th.fg)
             y += self.LINE_H
-        if not self._scrollmark(p, W, H, self._top_h(th) + 5, self.top, vis, len(self.lines), self.LINE_H):
-            if self.top > 0:
-                p.rtext(W - 2, self._top_h(th) + 1, "^", th.dim)
-            if self.top + vis < len(self.lines):
-                p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
+        self._scrollmark(p, W, H, self._top_h(th) + 5, self.top, vis, len(self.lines), self.LINE_H,
+                         up_y=self._top_h(th) + 1)       # its text starts lower than a row list's
         self._softbar(p, W, H, "^v: scroll", "B: back")
 
     def hit(self, app, x, y, W, H):

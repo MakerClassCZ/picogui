@@ -481,18 +481,24 @@ class View:
         the ^/v marks live in the margins and need none, so this is a no-op with them."""
         return W - 3 if (th.scrollbar and n > rows) else W
 
-    def _scrollmark(self, p, W, H, y0, top, rows, n, row_h=None):
-        """Draw the proportional scroll thumb when the theme asks for one. Returns False when it
-        drew nothing, so the caller can fall back to its own ^/v marks - which is what small
-        panels want: on a 128x64 OLED the gutter would cost a character out of 21 per row."""
+    def _scrollmark(self, p, W, H, y0, top, rows, n, row_h=None, up_y=None):
+        """Show where in a scrolling list we are, in whichever way the theme picked: a proportional
+        thumb (which needs the gutter `_content_w` reserves) or the ^/v marks in the margins. Small
+        panels want the marks - on a 128x64 OLED the gutter would cost a character out of 21 per row.
+        `up_y` overrides where the ^ sits for views whose rows do not start at y0."""
         th = p.th
-        if not th.scrollbar or n <= rows:
-            return False
-        track = rows * (row_h or th.row_h)
-        thumb = max(3, track * rows // n)
-        top = min(top, n - rows)
-        p.fill(W - 2, y0 + (track - thumb) * top // (n - rows), 2, thumb, th.fg)
-        return True
+        if n <= rows:
+            return
+        if th.scrollbar:
+            track = rows * (row_h or th.row_h)
+            thumb = max(3, track * rows // n)
+            top = min(top, n - rows)
+            p.fill(W - 2, y0 + (track - thumb) * top // (n - rows), 2, thumb, th.fg)
+            return
+        if top > 0:
+            p.rtext(W - 2, y0 - 1 if up_y is None else up_y, "^", th.dim)
+        if top + rows < n:
+            p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
 
     def _hit_gutter(self, th, x, W, n, rows):
         """True when a tap landed in the reserved scrollbar gutter rather than on a row."""
@@ -618,11 +624,7 @@ class Screen(View):
             y += th.row_h
         if n > rows:
             self.top = min(self.top, n - rows)               # clamp before positioning the thumb
-        if not self._scrollmark(p, W, H, y0, self.top, rows, n):
-            if self.top > 0:                                 # marks theme: same affordance as the Views
-                p.rtext(W - 2, y0 - 1, "^", th.dim)
-            if self.top + rows < n:
-                p.rtext(W - 2, H - self._bot_h(th) - 8, "v", th.dim)
+        self._scrollmark(p, W, H, y0, self.top, rows, n)     # thumb or marks, whichever the theme picked
         hint = self.widgets[self.sel].hint() if 0 <= self.sel < len(self.widgets) else ""
         self._softbar(p, W, H, hint, "B: back")
 
