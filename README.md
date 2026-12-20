@@ -31,10 +31,10 @@ where something has to happen. The rows hold the values - read them back, or bin
 [`Form`](#forms).
 
 Run them in the browser:
-[settings](https://picogame.makerclass.cz/playground/?game=ui_settings) ·
-[form binding](https://picogame.makerclass.cz/playground/?game=ui_form) ·
-[tabs](https://picogame.makerclass.cz/playground/?game=ui_tabs) ·
-[organizer](https://picogame.makerclass.cz/playground/?game=ui_organizer) (icon grid, records, time/date fields, live theme switch)
+[settings](https://picogui.makerclass.cz/editor/?example=ui_settings) ·
+[form binding](https://picogui.makerclass.cz/editor/?example=ui_form) ·
+[tabs](https://picogui.makerclass.cz/editor/?example=ui_tabs) ·
+[organizer](https://picogui.makerclass.cz/editor/?example=ui_organizer) (icon grid, records, time/date fields, live theme switch)
 
 ## Deploy
 Copy the modules you need into **`CIRCUITPY/lib/`** - either the `.py` sources or the precompiled
